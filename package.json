@@ -1,0 +1,37 @@
+{
+  "name": "@cofferdam/tools",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "author": "Cofferdam Inc.",
+  "description": "The Cofferdam tool surface, pure TypeScript: the catalogue of tool specs, grants, the card documents and readers, the agent loop's pure half and Code Mode (declarations and the sandbox wrapper). No React, no node:*, no cloudflare:*, no runtime dependency. The repository root is this package, so a pinned git dependency installs it; the React Native cards (@cofferdam/cards) are a workspace beside it.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cofferdamxyz/cofferdam-tools.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "packages/tools/src/index.ts",
+  "react-native": "packages/tools/src/index.ts",
+  "types": "packages/tools/src/index.ts",
+  "exports": {
+    ".": "./packages/tools/src/index.ts",
+    "./package.json": "./package.json",
+    "./*": "./packages/tools/src/*.ts"
+  },
+  "files": [
+    "packages/tools/src",
+    "packages/tools/generated",
+    "LICENSE",
+    "README.md"
+  ],
+  "workspaces": [
+    "packages/tools",
+    "packages/cards"
+  ],
+  "scripts": {
+    "test": "yarn workspaces run test",
+    "typecheck": "yarn workspace @cofferdam/tools-workspace typecheck",
+    "declarations": "yarn workspace @cofferdam/tools-workspace declarations"
+  }
+}

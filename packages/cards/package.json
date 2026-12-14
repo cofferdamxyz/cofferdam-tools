@@ -1,0 +1,37 @@
+{
+  "name": "@cofferdam/cards",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "author": "Cofferdam Inc.",
+  "description": "The Cofferdam cards' React Native views: the shared frame, the host seam and one view per card document of @cofferdam/tools. For the app (native), the console (react-native-web) and MCP Apps bundles; never the plane.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cofferdamxyz/cofferdam-tools.git",
+    "directory": "packages/cards"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "src/index.ts",
+  "react-native": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@cofferdam/tools": "^1.0.0",
+    "react": ">=19.3.0",
+    "react-native": ">=0.88.1"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

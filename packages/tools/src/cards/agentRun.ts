@@ -1,0 +1,153 @@
+// Copyright (c) 2026 Cofferdam Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+/**
+ * The `agent_run` card, v1 (workspace decision 0133 rule 2's card contract; rule 6 (a): a run's output is a card, never
+ * an action taken): one run of an agent, as the plane builds it (cofferdam-api `src/services/agents/card.ts`,
+ * `buildRunCard`, the one builder; this package only reads and draws it, and the two keep the same shape).
+ *
+ *   { card: 'agent_run', v: 1, agentId, title, lines[], status, needsYou, reason, asks[], cards[], trigger, at }
+ *
+ * `status`: `done`, `needs_you` (a write the agent wanted, or its step cap: the person decides), `failed`, `skipped`
+ * (a routine run the allowance, the clock or a run already going skipped), `cant_do` (the agent lacks the tool or the permission the
+ * instruction needs; its lines say what it can do instead), `nothing_new` (a routine found nothing worth telling) and
+ * `tool_failed` (the tools it needed failed, so it has no answer). A refusal is never `done`. `reason` is a fixed code the card words: `step_cap`,
+ * `write_wanted`, `model_failed`, `tool_failed`, `fair_use_cap`, `ai_budget_reached`, `missed`, `unreadable`, `busy` (a routine run skipped because a run was already going).
+ * `asks` are the writes the agent wanted and did not make; `cards` the documents of the read tools it called. `at` is
+ * an ISO 8601 instant (UTC). Nothing in the card executes (decision 0024).
+ *
+ * The reader is strict on the head (an off-shape status, trigger, time or list is null, never half a card) and drops
+ * any line, ask or tool card that is off-shape or carries an address or a nullifier. Pure.
+ */
+import { findIdentifier, isRecord, readLine, type CardDefinition, type CardLocale } from './contract.ts';
+import { cardText, type CardStringKey } from './strings.ts';
+
+/** The statuses, shared with cofferdam-api `src/services/agents/card.ts` (`RunStatus`). */
+export const AGENT_RUN_STATUSES = ['done', 'needs_you', 'failed', 'skipped', 'cant_do', 'nothing_new', 'tool_failed'] as const;
+export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
+export type AgentRunTrigger = 'manual' | 'routine';
+export const AGENT_RUN_REASONS = [
+  'step_cap',
+  'write_wanted',
+  'model_failed',
+  'tool_failed',
+  'fair_use_cap',
+  'ai_budget_reached',
+  'missed',
+  'unreadable',
+  /** A routine's run that met a run already going (Run now), recorded skipped. */
+  'busy',
+] as const;
+export type AgentRunReason = (typeof AGENT_RUN_REASONS)[number];
+
+export interface AgentRunAsk {
+  tool: string;
+  title: string;
+}
+
+export interface AgentRunCardDoc {
+  card: 'agent_run';
+  v: 1;
+  agentId: string;
+  title: string;
+  lines: string[];
+  status: AgentRunStatus;
+  needsYou: boolean;
+  reason: AgentRunReason | null;
+  asks: AgentRunAsk[];
+  /** The read tools' own card documents (`{ card, v, … }`), at most four; never another `agent_run`. */
+  cards: Record<string, unknown>[];
+  trigger: AgentRunTrigger;
+  /** ISO 8601, UTC. */
+  at: string;
+}
+
+/** What the reader keeps: a little above the plane's `RUN_CARD_LIMITS`, so a plane that cuts a line late still reads. */
+export const AGENT_RUN_LIMITS = { lines: 8, lineChars: 400, titleChars: 120, asks: 4, cards: 4, idChars: 64 } as const;
+
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+const CARD_NAME = /^[a-z][a-z0-9_]{0,39}$/;
+
+export function readAgentRunCard(value: unknown): AgentRunCardDoc | null {
+  if (!isRecord(value) || value.card !== 'agent_run' || value.v !== 1) return null;
+  const agentId = readLine(value.agentId, AGENT_RUN_LIMITS.idChars);
+  const title = readLine(value.title, AGENT_RUN_LIMITS.titleChars);
+  const at = typeof value.at === 'string' && ISO_INSTANT.test(value.at) && !Number.isNaN(Date.parse(value.at)) ? value.at : null;
+  if (!agentId || !title || !at) return null;
+  if (typeof value.status !== 'string' || !(AGENT_RUN_STATUSES as readonly string[]).includes(value.status)) return null;
+  if (value.trigger !== 'manual' && value.trigger !== 'routine') return null;
+  if (!Array.isArray(value.lines) || !Array.isArray(value.asks) || !Array.isArray(value.cards)) return null;
+  const status = value.status as AgentRunStatus;
+  const lines = value.lines
+    .map((l) => readLine(l, AGENT_RUN_LIMITS.lineChars))
+    .filter((l): l is string => l !== null)
+    .slice(0, AGENT_RUN_LIMITS.lines);
+  const asks = value.asks
+    .filter(isRecord)
+    .map((a) => ({ tool: readLine(a.tool, AGENT_RUN_LIMITS.idChars), title: readLine(a.title, AGENT_RUN_LIMITS.titleChars) }))
+    .filter((a): a is AgentRunAsk => a.tool !== null && a.title !== null)
+    .slice(0, AGENT_RUN_LIMITS.asks);
+  const cards = value.cards
+    .filter(
+      (c): c is Record<string, unknown> =>
+        isRecord(c) &&
+        typeof c.card === 'string' &&
+        CARD_NAME.test(c.card) &&
+        c.card !== 'agent_run' &&
+        typeof c.v === 'number' &&
+        Number.isInteger(c.v) &&
+        !findIdentifier(c),
+    )
+    .slice(0, AGENT_RUN_LIMITS.cards);
+  const reason = (AGENT_RUN_REASONS as readonly unknown[]).includes(value.reason) ? (value.reason as AgentRunReason) : null;
+  const doc: AgentRunCardDoc = {
+    card: 'agent_run',
+    v: 1,
+    agentId,
+    title,
+    lines,
+    status,
+    needsYou: status === 'needs_you',
+    reason,
+    asks,
+    cards,
+    trigger: value.trigger,
+    at,
+  };
+  return findIdentifier(doc) ? null : doc;
+}
+
+/** The statuses whose own sentence says more than any reason: what it cannot do, that nothing is new. */
+const STATUS_FIRST: readonly AgentRunStatus[] = ['cant_do', 'nothing_new'];
+
+/** The run's status line in the locale: the reason's sentence when it stopped short, else the status. */
+export function agentRunStatusLine(doc: AgentRunCardDoc, locale: CardLocale): string {
+  const key: CardStringKey =
+    doc.reason && !STATUS_FIRST.includes(doc.status) ? `agentRun.reason.${doc.reason}` : `agentRun.status.${doc.status}`;
+  return cardText(locale, key);
+}
+
+/** Whether the run came back without an answer to its instruction (the host may word it more quietly). */
+export function agentRunIsShort(doc: AgentRunCardDoc): boolean {
+  return doc.status !== 'done' && doc.status !== 'needs_you';
+}
+
+/** How the run started, in words: "Routine", "Run now". */
+export function agentRunTriggerLabel(doc: AgentRunCardDoc, locale: CardLocale): string {
+  return cardText(locale, `agentRun.trigger.${doc.trigger}`);
+}
+
+/** When it ran, in the locale and `timeZone` (the device's when omitted): "Dec 14, 2026, 2:00 PM". */
+export function agentRunWhen(doc: AgentRunCardDoc, locale: CardLocale, timeZone?: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', ...(timeZone ? { timeZone } : {}) }).format(new Date(doc.at));
+}
+
+/** The card as text: the agent and its status, the answer's lines, what it wanted to do, how it started. */
+export function agentRunText(doc: AgentRunCardDoc, locale: CardLocale): string[] {
+  const out = [`${doc.title} · ${agentRunStatusLine(doc, locale)}`, ...doc.lines];
+  if (doc.asks.length) out.push(`${cardText(locale, 'agentRun.asks')}: ${doc.asks.map((a) => a.title).join(', ')}`);
+  out.push(agentRunTriggerLabel(doc, locale));
+  return out;
+}
+
+export const agentRunCard: CardDefinition<AgentRunCardDoc> = { card: 'agent_run', v: 1, read: readAgentRunCard, text: agentRunText };

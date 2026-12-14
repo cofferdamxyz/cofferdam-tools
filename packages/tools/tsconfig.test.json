@@ -1,0 +1,7 @@
+{
+  // The tests may use node (the import-graph test reads the source tree) and the TypeScript compiler (the declarations
+  // snapshot is compiled); the package's own sources may not.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ES2022", "esnext.temporal", "DOM"] },
+  "include": ["src/**/*.ts", "generated/**/*.d.ts", "test/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]
+}

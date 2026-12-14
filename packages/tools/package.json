@@ -1,0 +1,26 @@
+{
+  "name": "@cofferdam/tools-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "author": "Cofferdam Inc.",
+  "description": "The sources, tests and checks of @cofferdam/tools, whose package is the repository root (one name in the workspace, so a pinned git dependency installs it: yarn 1 cannot install a subfolder). Never published or depended on by this name.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cofferdamxyz/cofferdam-tools.git",
+    "directory": "packages/tools"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "declarations": "node --experimental-strip-types scripts/declarations.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "temporal-polyfill": "1.0.9",
+    "typescript": "6.0.3",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

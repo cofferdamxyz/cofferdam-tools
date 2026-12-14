@@ -1,0 +1,24 @@
+{
+  // Pure: ES2022 and Temporal's types only (no DOM, no node, no workers-types), so an import of a runtime's globals
+  // fails here. Explicit `.ts` relative imports (decision 0134 rule 2), hence `allowImportingTsExtensions`.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "esnext.temporal"],
+    "types": [],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts", "generated/**/*.d.ts"]
+}
