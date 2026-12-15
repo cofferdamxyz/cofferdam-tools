@@ -14,7 +14,7 @@
  */
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { cardText, agentRunIsShort, agentRunStatusLine, agentRunTriggerLabel, agentRunWhen, type AgentRunCardDoc } from '@cofferdam/tools';
+import { cardText, agentRunIsShort, agentRunStatusLine, agentRunTriggerLabel, agentRunWhen, sourceHostsOf, stripCites, type AgentRunCardDoc } from '@cofferdam/tools';
 
 import { useCardHost, useCardStyles, type CardTheme } from '../../host';
 
@@ -30,10 +30,12 @@ export function AgentRunCard({ doc, renderCard }: AgentRunCardProps) {
   const status = agentRunStatusLine(doc, host.locale);
   const meta = `${doc.title} · ${agentRunTriggerLabel(doc, host.locale)} · ${agentRunWhen(doc, host.locale, undefined, { clock24: host.clock24 })}`;
   const short = agentRunIsShort(doc);
-  const toolCards = renderCard ? doc.cards : [];
+  // With the host's rich text the run's web sources are its citation chips, so their cards are not drawn again.
+  const sources = sourceHostsOf(doc.cards);
+  const toolCards = renderCard ? (host.richText ? doc.cards.filter((c) => c.card !== 'web_sources') : doc.cards) : [];
   return (
     <View style={styles.stack}>
-      <View style={[styles.card, doc.needsYou && styles.needsYou]} accessible accessibilityLabel={[doc.title, status, ...doc.lines].join('. ')}>
+      <View style={[styles.card, doc.needsYou && styles.needsYou]} accessible accessibilityLabel={[doc.title, status, ...doc.lines.map(stripCites)].join('. ')}>
         <View style={styles.header}>
           {host.icon ? host.icon('spark', 14, host.theme.colors.fgMuted) : null}
           <Text style={styles.meta} numberOfLines={1}>
@@ -44,11 +46,13 @@ export function AgentRunCard({ doc, renderCard }: AgentRunCardProps) {
           {short && host.icon ? host.icon('info', 14, host.theme.colors.fgMuted) : null}
           <Text style={[styles.status, doc.needsYou && styles.statusStrong]}>{status}</Text>
         </View>
-        {doc.lines.map((line, i) => (
-          <Text key={i} style={styles.line} selectable>
-            {line}
-          </Text>
-        ))}
+        {host.richText && doc.lines.length > 0
+          ? host.richText(doc.lines.join('\n'), sources)
+          : doc.lines.map((line, i) => (
+              <Text key={i} style={styles.line} selectable>
+                {stripCites(line)}
+              </Text>
+            ))}
         {doc.asks.length > 0 ? (
           <View style={styles.asks}>
             <Text style={styles.asksTitle}>{cardText(host.locale, 'agentRun.asks')}</Text>

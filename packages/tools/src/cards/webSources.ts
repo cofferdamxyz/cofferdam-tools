@@ -53,4 +53,28 @@ export function webSourcesText(doc: WebSourcesCardDoc, locale: CardLocale): stri
   return [cardText(locale, 'webSources.title'), ...doc.sources.map((s) => (s.title ? `${s.host} · ${s.title}` : s.host))];
 }
 
+/**
+ * The inline citation a reply writes after a sentence that used a page (the founder, 2026-12-15): `[[cite:host]]`.
+ * A host draws it as a chip with the site's favicon that opens the site, and only for a host the reply's own
+ * `web_sources` cards hold, so an invented citation draws as nothing. Anything that reads a reply as plain text
+ * (a preview, speech, a host without chips) drops the markers with `stripCites`.
+ */
+export const CITE_MARKER = /\[\[cite:([A-Za-z0-9.-]{1,253})\]\]/g;
+
+/** The reply's text with every citation marker gone and the space before it folded. Pure. */
+export function stripCites(text: string): string {
+  return text.replace(/[ \t]*\[\[cite:[A-Za-z0-9.-]{1,253}\]\]/g, '');
+}
+
+/** Every host the given cards' `web_sources` documents hold, in order, once each. */
+export function sourceHostsOf(cards: readonly unknown[]): string[] {
+  const out: string[] = [];
+  for (const c of cards) {
+    const doc = readWebSourcesCard(c);
+    if (!doc) continue;
+    for (const s of doc.sources) if (!out.includes(s.host)) out.push(s.host);
+  }
+  return out;
+}
+
 export const webSourcesCard: CardDefinition<WebSourcesCardDoc> = { card: 'web_sources', v: 1, read: readWebSourcesCard, text: webSourcesText };

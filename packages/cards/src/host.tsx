@@ -58,6 +58,12 @@ export interface CardHostValue {
   icon?: (name: CardIconName, size: number, color: string) => ReactNode;
   /** A web source's favicon (decision 0135 rule 9: it keeps its own colours); the card draws none when absent. */
   favicon?: (host: string, size: number) => ReactNode;
+  /**
+   * Draws a reply's words, with its inline citations (`[[cite:host]]`) as chips for `sources` (the founder,
+   * 2026-12-15). A card that has it draws its words through it and no `web_sources` card; without it, the words are
+   * plain lines with the markers dropped.
+   */
+  richText?: (text: string, sources: readonly string[]) => ReactNode;
   /** The present in UTC milliseconds, for an ask's expiry (tests pass one); the clock when omitted. */
   now?: () => number;
   onIntent?: (intent: CardIntent) => void;
