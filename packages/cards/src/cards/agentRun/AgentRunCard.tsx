@@ -28,7 +28,7 @@ export function AgentRunCard({ doc, renderCard }: AgentRunCardProps) {
   const host = useCardHost();
   const styles = useCardStyles(agentRunStyles);
   const status = agentRunStatusLine(doc, host.locale);
-  const meta = `${doc.title} · ${agentRunTriggerLabel(doc, host.locale)} · ${agentRunWhen(doc, host.locale)}`;
+  const meta = `${doc.title} · ${agentRunTriggerLabel(doc, host.locale)} · ${agentRunWhen(doc, host.locale, undefined, { clock24: host.clock24 })}`;
   const short = agentRunIsShort(doc);
   const toolCards = renderCard ? doc.cards : [];
   return (

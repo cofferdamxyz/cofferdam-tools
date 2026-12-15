@@ -44,6 +44,8 @@ export type CardIntent = { kind: 'open_schedule'; view: 'day' | 'week' | 'month'
 export interface CardHostValue {
   theme: CardTheme;
   locale: CardLocale;
+  /** The phone's hour cycle: true for 24-hour, false for 12-hour; the locale's own when omitted. */
+  clock24?: boolean;
   icon?: (name: CardIconName, size: number, color: string) => ReactNode;
   onIntent?: (intent: CardIntent) => void;
 }

@@ -137,9 +137,33 @@ export function agentRunTriggerLabel(doc: AgentRunCardDoc, locale: CardLocale): 
   return cardText(locale, `agentRun.trigger.${doc.trigger}`);
 }
 
-/** When it ran, in the locale and `timeZone` (the device's when omitted): "Dec 14, 2026, 2:00 PM". */
-export function agentRunWhen(doc: AgentRunCardDoc, locale: CardLocale, timeZone?: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', ...(timeZone ? { timeZone } : {}) }).format(new Date(doc.at));
+/** How `agentRunWhen` words the time. All optional, so the older call (`doc, locale, timeZone`) keeps working. */
+export interface AgentRunWhenOptions {
+  /** The phone's hour cycle: true for 24-hour ("20:11"), false for 12-hour ("8:11 PM"); the locale's own when omitted. */
+  clock24?: boolean;
+  /** The present, to tell whether the run was this year (tests pass one); the clock when omitted. */
+  now?: Date;
+}
+
+/**
+ * When it ran, short, in the locale and `timeZone` (the device's when omitted): the weekday, the day and the time,
+ * "Mon, Dec 14 · 20:11" on a 24-hour phone, the year only when it is not this year ("Fri, Dec 12, 2025 · 8:11 PM").
+ */
+export function agentRunWhen(doc: AgentRunCardDoc, locale: CardLocale, timeZone?: string, options: AgentRunWhenOptions = {}): string {
+  const at = new Date(doc.at);
+  const zone = timeZone ? { timeZone } : {};
+  const yearOf = (d: Date) => new Intl.DateTimeFormat('en-US', { year: 'numeric', ...zone }).format(d);
+  const thisYear = yearOf(at) === yearOf(options.now ?? new Date());
+  const day = new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(thisYear ? {} : { year: 'numeric' as const }),
+    ...zone,
+  }).format(at);
+  const cycle = options.clock24 === undefined ? {} : { hourCycle: options.clock24 ? ('h23' as const) : ('h12' as const) };
+  const time = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', ...cycle, ...zone }).format(at);
+  return `${day} · ${time}`;
 }
 
 /** The card as text: the agent and its status, the answer's lines, what it wanted to do, how it started. */

@@ -89,7 +89,19 @@ describe('the agent_run card', () => {
     expect(resolveCard(RUN, 'en-US')).toMatchObject({ kind: 'card', doc: { card: 'agent_run' } });
     expect(cardLines(RUN, 'en-US')[0]).toBe('Jobs · Needs you: it wanted to change something. Nothing was done.');
     expect(cardToKeep({ ...RUN, extra: 1 })).not.toHaveProperty('extra');
-    expect(agentRunWhen(readAgentRunCard(RUN)!, 'en-US', 'UTC')).toMatch(/Dec 14, 2026/);
+  });
+
+  it('says when it ran, short and in the phone\'s hour cycle, the year only when it is not this year', () => {
+    const doc = { ...readAgentRunCard(RUN)!, at: '2026-12-14T20:11:00Z' };
+    const now = new Date('2026-12-15T09:00:00Z');
+    expect(agentRunWhen(doc, 'en-US', 'UTC', { clock24: true, now })).toBe('Mon, Dec 14 · 20:11');
+    expect(agentRunWhen(doc, 'en-US', 'UTC', { clock24: false, now })).toMatch(/^Mon, Dec 14 · 8:11\sPM$/);
+    expect(agentRunWhen(doc, 'en-US', 'UTC', { clock24: true, now: new Date('2027-01-02T00:00:00Z') })).toBe('Mon, Dec 14, 2026 · 20:11');
+    // The zone decides the day and the time.
+    expect(agentRunWhen(doc, 'en-US', 'America/Sao_Paulo', { clock24: true, now })).toBe('Mon, Dec 14 · 17:11');
+    expect(agentRunWhen(doc, 'pt-BR', 'UTC', { clock24: true, now })).toMatch(/14.*dez.* · 20:11$/);
+    // The older call (no options) still words it, in the locale's own cycle.
+    expect(agentRunWhen(doc, 'en-US', 'UTC')).toMatch(/Dec 14.* · 8:11\sPM$/);
   });
 
   it('reads the outcomes v2 adds and words them honestly in every language', () => {
