@@ -74,3 +74,10 @@ function civil(date: string): boolean {
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 }
+
+const HOST_NAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/;
+
+/** A public host name, lower case, with a dotted name and an alphabetic top label (so never an IP literal); else null. */
+export function readHost(v: unknown): string | null {
+  return typeof v === 'string' && HOST_NAME.test(v) ? v : null;
+}

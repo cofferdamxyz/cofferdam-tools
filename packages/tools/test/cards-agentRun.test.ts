@@ -38,7 +38,7 @@ describe('the agent_run card', () => {
   it("keeps the plane's statuses and reasons (cofferdam-api src/services/agents/card.ts), busy included", () => {
     expect([...AGENT_RUN_STATUSES]).toEqual(['done', 'needs_you', 'failed', 'skipped', 'cant_do', 'nothing_new', 'tool_failed']);
     expect([...AGENT_RUN_REASONS].sort()).toEqual(
-      ['step_cap', 'write_wanted', 'model_failed', 'tool_failed', 'fair_use_cap', 'ai_budget_reached', 'missed', 'unreadable', 'busy'].sort(),
+      ['step_cap', 'write_wanted', 'model_failed', 'tool_failed', 'fair_use_cap', 'ai_budget_reached', 'missed', 'unreadable', 'busy', 'login_wanted', 'payment_wanted', 'browse_blocked', 'cancelled'].sort(),
     );
     const busy = readAgentRunCard({ ...RUN, status: 'skipped', reason: 'busy', trigger: 'routine', asks: [] })!;
     expect(busy.reason).toBe('busy');
@@ -126,5 +126,32 @@ describe('the agent_run card', () => {
   it('keeps the answer when one line carries an identifier: the line goes, not the card', () => {
     const doc = readAgentRunCard({ ...RUN, status: 'done', reason: null, lines: ['You received 120 USDC this week.', `from 0x${'b'.repeat(40)}`] })!;
     expect(doc.lines).toEqual(['You received 120 USDC this week.']);
+  });
+
+  it('reads what contract 1.1.0 adds: the browsing reasons, the resume trigger and an ask\'s ref', () => {
+    const paid = readAgentRunCard({
+      ...RUN,
+      reason: 'payment_wanted',
+      trigger: 'resume',
+      asks: [{ tool: 'browse', title: 'Pay 0.50 USDC to example.com', ref: 'pay_Ab12Cd34' }],
+    })!;
+    expect(paid).toMatchObject({ reason: 'payment_wanted', trigger: 'resume', asks: [{ tool: 'browse', ref: 'pay_Ab12Cd34' }] });
+    expect(agentRunStatusLine(paid, 'en-US')).toBe('Needs you: a payment is waiting for your approval. Nothing was paid.');
+    expect(agentRunText(paid, 'pt-BR').at(-1)).toBe('Retomado');
+    for (const reason of ['login_wanted', 'browse_blocked', 'cancelled'] as const) {
+      for (const locale of CARD_LOCALES) expect(agentRunStatusLine({ ...paid, reason }, locale)).not.toMatch(/agentRun\./);
+    }
+    // An ask whose ref is off-shape is dropped whole; one without a ref is kept as before.
+    const mixed = readAgentRunCard({
+      ...RUN,
+      asks: [
+        { tool: 'browse', title: 'Pay', ref: 'short' },
+        { tool: 'browse', title: 'Pay', ref: `0x${'c'.repeat(40)}` },
+        { tool: 'browse', title: 'Pay', ref: 42 },
+        { tool: 'draft_job', title: 'Draft a job' },
+      ],
+    })!;
+    expect(mixed.asks).toEqual([{ tool: 'draft_job', title: 'Draft a job' }]);
+    expect(readAgentRunCard({ ...RUN, trigger: 'resumed' })).toBeNull();
   });
 });

@@ -13,6 +13,7 @@
 
 import { sha256Hex, stableJson } from '../hash.ts';
 import type { AnyToolSpec } from '../spec.ts';
+import { browse } from './browse.ts';
 import { draftJob } from './draftJob.ts';
 import { explain } from './explain.ts';
 import { handOff } from './handOff.ts';
@@ -34,8 +35,19 @@ export const CATALOGUE: readonly AnyToolSpec[] = [
   myPayments,
 ];
 
+/**
+ * The tools a host offers only behind a flag and a grant scope of their own (contract 1.1.0, workspace decision 0136
+ * C7-C8): `browse` (flag `COMPUTER_USE`, scope `browse`). They are in the contract (its hash, `specOf`) but not in
+ * `CATALOGUE`, so a host that lists and runs `CATALOGUE` (with a runner per entry) is unchanged until it opts in by
+ * mapping these with their runners; they are never in Code Mode's declarations.
+ */
+export const GATED_CATALOGUE: readonly AnyToolSpec[] = [browse];
+
+/** Every spec of the contract: `CATALOGUE`, then `GATED_CATALOGUE`. What `catalogueHash()` covers by default. */
+export const CONTRACT_SPECS: readonly AnyToolSpec[] = [...CATALOGUE, ...GATED_CATALOGUE];
+
 /** The surface's contract version (semver), carried by every `list` and `describeSurface` reply and the sandbox's id. */
-export const CONTRACT_VERSION = '1.0.0';
+export const CONTRACT_VERSION = '1.1.0';
 
 /**
  * Each contract version's catalogue hash, append-only: a change to any spec changes the hash, so it needs a new
@@ -43,24 +55,42 @@ export const CONTRACT_VERSION = '1.0.0';
  */
 export const CONTRACT_HISTORY: Readonly<Record<string, string>> = {
   '1.0.0': '01f62b99fa92aa809c3afaf233e4228112f6952d5d16e4e9c68c8c24864f0cac',
+  // 1.1.0 (decision 0136 C7): `browse` (gated), budget `compute`, scope `browse`, the optional `openWorldHint`,
+  // `scope` and `background` fields; `CATALOGUE`'s own specs hash as in 1.0.0.
+  '1.1.0': '74e4dfe3012b83b0bc980f3bb3601cf1c5b9838c975b13f0414c1be53a7910e5',
 };
 
 /** What of a spec the hash covers: everything a model or a client is told, never the text function's code. */
 export function specFacts(spec: AnyToolSpec) {
-  const { name, title, description, mark, budget, card, audience, needsOwner, inputSchema, outputSchema } = spec;
-  return { name, title, description, mark, budget, card, audience, needsOwner, inputSchema, outputSchema };
+  const { name, title, description, mark, budget, card, audience, needsOwner, inputSchema, outputSchema, openWorldHint, scope, background } = spec;
+  // The fields 1.1.0 added count only when a spec sets them, so a spec of 1.0.0 hashes as it did.
+  return {
+    name,
+    title,
+    description,
+    mark,
+    budget,
+    card,
+    audience,
+    needsOwner,
+    inputSchema,
+    outputSchema,
+    ...(openWorldHint !== undefined ? { openWorldHint } : {}),
+    ...(scope !== undefined ? { scope } : {}),
+    ...(background !== undefined ? { background } : {}),
+  };
 }
 
-/** The hash of a list of specs (the catalogue by default): SHA-256 over their stable JSON, lower-case hex. */
-export function catalogueHash(specs: readonly AnyToolSpec[] = CATALOGUE): string {
+/** The hash of a list of specs (the whole contract by default): SHA-256 over their stable JSON, lower-case hex. */
+export function catalogueHash(specs: readonly AnyToolSpec[] = CONTRACT_SPECS): string {
   return sha256Hex(stableJson(specs.map(specFacts)));
 }
 
-const BY_NAME = new Map(CATALOGUE.map((s) => [s.name, s]));
+const BY_NAME = new Map(CONTRACT_SPECS.map((s) => [s.name, s]));
 
-/** The spec of a tool, or undefined when the catalogue has none by that name. */
+/** The spec of a tool, gated ones included, or undefined when the contract has none by that name. */
 export function specOf(name: string): AnyToolSpec | undefined {
   return BY_NAME.get(name);
 }
 
-export { draftJob, explain, getPlan, getUnlocks, getUsage, handOff, myJobs, myPayments, mySchedule };
+export { browse, draftJob, explain, getPlan, getUnlocks, getUsage, handOff, myJobs, myPayments, mySchedule };

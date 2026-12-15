@@ -19,9 +19,11 @@ import { cardText } from './strings.ts';
 import { nextUpCard, type NextUpCardDoc } from './nextUp.ts';
 import { scheduleCard, type ScheduleCardDoc } from './schedule.ts';
 import { agentRunCard, type AgentRunCardDoc } from './agentRun.ts';
+import { webSourcesCard, type WebSourcesCardDoc } from './webSources.ts';
+import { x402PaymentCard, x402ReceiptCard, type X402PaymentCardDoc, type X402ReceiptCardDoc } from './x402.ts';
 
 /** Every document this package can draw. A new card adds its document here and its definition below. */
-export type KnownCardDoc = ScheduleCardDoc | NextUpCardDoc | AgentRunCardDoc;
+export type KnownCardDoc = ScheduleCardDoc | NextUpCardDoc | AgentRunCardDoc | WebSourcesCardDoc | X402PaymentCardDoc | X402ReceiptCardDoc;
 export type KnownCardName = KnownCardDoc['card'];
 
 /** The definitions, one per card and version. */
@@ -29,6 +31,9 @@ export const CARD_DEFINITIONS: readonly CardDefinition<KnownCardDoc>[] = [
   scheduleCard as CardDefinition<KnownCardDoc>,
   nextUpCard as CardDefinition<KnownCardDoc>,
   agentRunCard as CardDefinition<KnownCardDoc>,
+  webSourcesCard as CardDefinition<KnownCardDoc>,
+  x402PaymentCard as CardDefinition<KnownCardDoc>,
+  x402ReceiptCard as CardDefinition<KnownCardDoc>,
 ];
 
 /** A card's key in the registry: `schedule@1`. */

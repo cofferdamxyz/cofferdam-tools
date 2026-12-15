@@ -17,6 +17,7 @@ export * from './hash.ts';
 export * from './constants.ts';
 export * from './time.ts';
 export * from './actions.ts';
+export * from './flags.ts';
 
 export * from './catalogue/index.ts';
 export * from './catalogue/draftJob.ts';
@@ -26,6 +27,7 @@ export * from './catalogue/ledger.ts';
 export * from './catalogue/mySchedule.ts';
 export * from './catalogue/myJobs.ts';
 export * from './catalogue/myPayments.ts';
+export * from './catalogue/browse.ts';
 
 export * from './cards/contract.ts';
 export { CARD_STRINGS, cardText, type CardStringKey } from './cards/strings.ts';
@@ -33,6 +35,8 @@ export * from './cards/time.ts';
 export * from './cards/schedule.ts';
 export * from './cards/nextUp.ts';
 export * from './cards/agentRun.ts';
+export * from './cards/webSources.ts';
+export * from './cards/x402.ts';
 export * from './cards/registry.ts';
 
 export * from './loop/model.ts';

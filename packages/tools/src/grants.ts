@@ -28,9 +28,17 @@
  * a signed-in grant on a consumer's word.
  */
 
+import { specOf } from './catalogue/index.ts';
 import type { ToolAudience, ToolErrorCode, ToolMark } from './types.ts';
 
-export type GrantScope = 'read' | 'draft';
+/**
+ * What a grant may do: `read` and `draft` follow a tool's mark (`scopeFor`); `browse` (contract 1.1.0, workspace
+ * decision 0136 C7.2) is a scope of its own that only `browse` needs, so a `read` grant never reaches the open web. The
+ * plane adds `browse` to a run's grant only when its flag is on, the plan allows it, the bot opted in and the model
+ * can drive a browser (`browseAllowed`, `catalogue/browse.ts`); never in Code Mode.
+ */
+export const GRANT_SCOPES = ['read', 'draft', 'browse'] as const;
+export type GrantScope = (typeof GRANT_SCOPES)[number];
 
 /** The roles 0106 rule 9 names; a role narrows what a member's grant may read once the console sets it. */
 export type MemberRole = 'it_admin' | 'finance' | 'hiring' | 'member';
@@ -99,15 +107,31 @@ export function subjectOf(grant: Grant): string {
   }
 }
 
+/** What `checkGrant` reads of a tool: its audience and mark, and the extra scope its spec names, if any. */
+export interface GrantedTool {
+  audience: ToolAudience;
+  mark: ToolMark;
+  /** The spec's extra scope (`ToolSpec.scope`). When absent, the catalogue's spec of `name` is asked, so a host's own copy of a tool that drops the field cannot skip it. */
+  scope?: GrantScope;
+  name?: string;
+}
+
+/** The extra scope a tool needs beyond its mark's, from the tool itself or the catalogue's spec of its name. */
+export function extraScopeOf(tool: Pick<GrantedTool, 'scope' | 'name'>): GrantScope | null {
+  return tool.scope ?? (tool.name ? specOf(tool.name)?.scope : undefined) ?? null;
+}
+
 /**
  * Whether `grant` may call a tool of this audience and mark, at `now`. Every
  * tool call runs this before the tool's own code (the plane's gateway), and a tool may check
  * more of the grant itself.
  */
-export function checkGrant(grant: Grant, tool: { audience: ToolAudience; mark: ToolMark }, now: number): GrantCheck {
-  if (grant.kind === 'anonymous') return tool.audience === 'anonymous' ? { ok: true } : { ok: false, error: 'not_allowed' };
+export function checkGrant(grant: Grant, tool: GrantedTool, now: number): GrantCheck {
+  if (grant.kind === 'anonymous') return tool.audience === 'anonymous' && !extraScopeOf(tool) ? { ok: true } : { ok: false, error: 'not_allowed' };
   if (!(grant.expiresAt > now)) return { ok: false, error: 'grant_expired' };
   if (!grant.scopes.includes(scopeFor(tool.mark))) return { ok: false, error: 'scope_missing' };
+  const extra = extraScopeOf(tool);
+  if (extra && !grant.scopes.includes(extra)) return { ok: false, error: 'scope_missing' };
   if (tool.audience === 'company' && !companyOf(grant)) return { ok: false, error: 'company_required' };
   return { ok: true };
 }

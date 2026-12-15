@@ -33,7 +33,7 @@ describe('the card registry', () => {
   it('holds every card once, by name and version', () => {
     const keys = CARD_DEFINITIONS.map((d) => cardKey(d.card, d.v));
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toEqual(['schedule@1', 'next_up@1', 'agent_run@1']);
+    expect(keys).toEqual(['schedule@1', 'next_up@1', 'agent_run@1', 'web_sources@1', 'x402_payment@1', 'x402_receipt@1']);
     expect(findCardDefinition('schedule', 1)?.card).toBe('schedule');
     expect(findCardDefinition('schedule', 2)).toBeUndefined();
   });

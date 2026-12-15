@@ -13,6 +13,9 @@ import { CardFrame } from './CardFrame';
 import { AgentRunCard } from './cards/agentRun/AgentRunCard';
 import { NextUpCard } from './cards/nextUp/NextUpCard';
 import { ScheduleCard } from './cards/schedule/ScheduleCard';
+import { WebSourcesCard } from './cards/webSources/WebSourcesCard';
+import { X402PaymentCard } from './cards/x402/X402PaymentCard';
+import { X402ReceiptCard } from './cards/x402/X402ReceiptCard';
 import { useCardHost, useCardStyles, type CardTheme } from './host';
 
 /** An agent's run with its tool cards, each drawn as any card is: the renderer is passed down, never imported back. */
@@ -29,6 +32,9 @@ const VIEWS: { [K in KnownCardName]: ComponentType<{ doc: Extract<KnownCardDoc, 
   schedule: ScheduleCard,
   next_up: NextUpCard,
   agent_run: AgentRunView,
+  web_sources: WebSourcesCard,
+  x402_payment: X402PaymentCard,
+  x402_receipt: X402ReceiptCard,
 };
 
 export function CardView({ value }: { value: unknown }) {

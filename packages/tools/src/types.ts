@@ -22,13 +22,32 @@ export type ToolMark = (typeof TOOL_MARKS)[number];
 
 /**
  * What a call costs against the AI budget (0106 rule 12): `model` runs a model of ours (it passes the plane's AI caps
- * first and is metered after), `none` runs none and counts only against the rate limit.
+ * first and is metered after), `none` runs none and counts only against the rate limit, `compute` holds a metered
+ * resource of the host's beyond a model (a cloud browser's seconds, workspace decision 0136 C5.5), reserved before it
+ * opens and settled when it closes. Added in contract 1.1.0 (add-only).
  */
-export const BUDGET_CLASSES = ['model', 'none'] as const;
+export const BUDGET_CLASSES = ['model', 'none', 'compute'] as const;
 export type BudgetClass = (typeof BUDGET_CLASSES)[number];
 
-/** The card a tool's `structuredContent` draws as, by name, or null for text only. */
-export const CARD_TYPES = ['job_draft', 'matches', 'unlock_balance', 'plan_usage', 'member', 'grants', 'hand_off', 'invoice', 'schedule', 'next_up'] as const;
+/**
+ * The card a tool's `structuredContent` draws as, by name, or null for text only. Contract 1.1.0 adds `web_sources`
+ * (decision 0135 rule 9), `x402_payment` and `x402_receipt` (decision 0136 rule 2), append-only.
+ */
+export const CARD_TYPES = [
+  'job_draft',
+  'matches',
+  'unlock_balance',
+  'plan_usage',
+  'member',
+  'grants',
+  'hand_off',
+  'invoice',
+  'schedule',
+  'next_up',
+  'web_sources',
+  'x402_payment',
+  'x402_receipt',
+] as const;
 export type CardType = (typeof CARD_TYPES)[number];
 
 /** A card and its version, `job_draft@1`: what a spec names, so a breaking change is a new version, never an edit. */
@@ -79,7 +98,8 @@ export interface ToolDescriptor {
   description: string;
   inputSchema: JsonSchema;
   outputSchema: JsonSchema;
-  annotations: { readOnlyHint: boolean; destructiveHint: false; idempotentHint: boolean; openWorldHint: false };
+  /** `openWorldHint` is true only for a tool that reaches the open web (`browse`, contract 1.1.0); false otherwise. */
+  annotations: { readOnlyHint: boolean; destructiveHint: false; idempotentHint: boolean; openWorldHint: boolean };
   mark: ToolMark;
   budget: BudgetClass;
   card: CardType | null;

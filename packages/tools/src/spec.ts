@@ -8,6 +8,7 @@
  * is a new name or a new card version.
  */
 
+import type { GrantScope } from './grants.ts';
 import type { JsonSchema } from './schema.ts';
 import type { BudgetClass, CardRef, CardType, ToolAudience, ToolDescriptor, ToolMark } from './types.ts';
 
@@ -31,6 +32,22 @@ export interface ToolSpec<_I = unknown, O = unknown> {
   needsOwner: boolean;
   inputSchema: JsonSchema;
   outputSchema: JsonSchema;
+  /**
+   * True for a tool that reaches the open web (`browse`, workspace decision 0136 C7.3); omitted means false. MCP's
+   * `openWorldHint`. Added in contract 1.1.0, optional, so the specs of 1.0.0 hash as they did.
+   */
+  openWorldHint?: boolean;
+  /**
+   * A grant scope the tool needs on top of the one its mark needs (`scopeFor`): `browse` for `browse` (0136 C7.2), so a
+   * `read` grant alone never reaches it. Omitted for every tool of 1.0.0. `checkGrant` enforces it.
+   */
+  scope?: Exclude<GrantScope, 'read' | 'draft'>;
+  /**
+   * Whether a host may offer the tool in a background run (a routine) at all. A hint: `decide` still blocks every
+   * draft there, and `browse` is offered in a routine only when the person turned it on for that bot (0136 C2.6).
+   * Omitted for every tool of 1.0.0.
+   */
+  background?: boolean;
   /** The result's text form, for hosts with no cards and for a model: total on every valid output. */
   text(output: O): string;
 }
@@ -49,14 +66,16 @@ export function cardVersionOf(ref: CardRef): number {
 }
 
 /** What a client is told about a spec: MCP's `tools/list` entry. */
-export function describeSpec(spec: Pick<ToolSpec, 'name' | 'title' | 'description' | 'mark' | 'budget' | 'card' | 'inputSchema' | 'outputSchema'>): ToolDescriptor {
+export function describeSpec(
+  spec: Pick<ToolSpec, 'name' | 'title' | 'description' | 'mark' | 'budget' | 'card' | 'inputSchema' | 'outputSchema' | 'openWorldHint'>,
+): ToolDescriptor {
   return {
     name: spec.name,
     title: spec.title,
     description: spec.description,
     inputSchema: spec.inputSchema,
     outputSchema: spec.outputSchema,
-    annotations: { readOnlyHint: spec.mark === 'read', destructiveHint: false, idempotentHint: spec.mark === 'read', openWorldHint: false },
+    annotations: { readOnlyHint: spec.mark === 'read', destructiveHint: false, idempotentHint: spec.mark === 'read' && spec.openWorldHint !== true, openWorldHint: spec.openWorldHint === true },
     mark: spec.mark,
     budget: spec.budget,
     card: cardTypeOf(spec.card),

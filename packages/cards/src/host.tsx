@@ -38,8 +38,17 @@ export interface CardTheme {
 /** The icons a card may ask the host to draw: `spark` marks an agent's run, `info` a run that came back short. */
 export type CardIconName = 'calendar' | 'clock' | 'spark' | 'info';
 
-/** What a card may ask its host to do. Nothing in it signs or moves value (decision 0024). */
-export type CardIntent = { kind: 'open_schedule'; view: 'day' | 'week' | 'month'; from?: string };
+/**
+ * What a card may ask its host to do. Nothing in it signs or moves value (decision 0024): `open_payment` asks the host
+ * to open its own payment step for the ask's `ref` (it re-quotes, shows the card's facts again and has the person sign
+ * with their passkey, workspace decision 0136 rule 2), `decline_payment` to release it, `open_site` to open a source's
+ * site (decision 0135 rule 9). A host that does not know an intent ignores it.
+ */
+export type CardIntent =
+  | { kind: 'open_schedule'; view: 'day' | 'week' | 'month'; from?: string }
+  | { kind: 'open_payment'; agentId: string; ref: string }
+  | { kind: 'decline_payment'; agentId: string; ref: string }
+  | { kind: 'open_site'; host: string };
 
 export interface CardHostValue {
   theme: CardTheme;
@@ -47,6 +56,10 @@ export interface CardHostValue {
   /** The phone's hour cycle: true for 24-hour, false for 12-hour; the locale's own when omitted. */
   clock24?: boolean;
   icon?: (name: CardIconName, size: number, color: string) => ReactNode;
+  /** A web source's favicon (decision 0135 rule 9: it keeps its own colours); the card draws none when absent. */
+  favicon?: (host: string, size: number) => ReactNode;
+  /** The present in UTC milliseconds, for an ask's expiry (tests pass one); the clock when omitted. */
+  now?: () => number;
   onIntent?: (intent: CardIntent) => void;
 }
 

@@ -12,7 +12,9 @@
  * (a routine run the allowance, the clock or a run already going skipped), `cant_do` (the agent lacks the tool or the permission the
  * instruction needs; its lines say what it can do instead), `nothing_new` (a routine found nothing worth telling) and
  * `tool_failed` (the tools it needed failed, so it has no answer). A refusal is never `done`. `reason` is a fixed code the card words: `step_cap`,
- * `write_wanted`, `model_failed`, `tool_failed`, `fair_use_cap`, `ai_budget_reached`, `missed`, `unreadable`, `busy` (a routine run skipped because a run was already going).
+ * `write_wanted`, `model_failed`, `tool_failed`, `fair_use_cap`, `ai_budget_reached`, `missed`, `unreadable`, `busy` (a routine run skipped because a run was already going),
+ * and since contract 1.1.0 `login_wanted`, `payment_wanted`, `browse_blocked` and `cancelled` (decision 0136 C7.1). An ask
+ * may carry an opaque `ref` and `trigger` may be `resume` (1.1.0).
  * `asks` are the writes the agent wanted and did not make; `cards` the documents of the read tools it called. `at` is
  * an ISO 8601 instant (UTC). Nothing in the card executes (decision 0024).
  *
@@ -25,7 +27,9 @@ import { cardText, type CardStringKey } from './strings.ts';
 /** The statuses, shared with cofferdam-api `src/services/agents/card.ts` (`RunStatus`). */
 export const AGENT_RUN_STATUSES = ['done', 'needs_you', 'failed', 'skipped', 'cant_do', 'nothing_new', 'tool_failed'] as const;
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
-export type AgentRunTrigger = 'manual' | 'routine';
+/** How a run started: Run now, a routine, or `resume` (contract 1.1.0: a run handed a paid response after the person paid, decision 0136 C6.5). */
+export const AGENT_RUN_TRIGGERS = ['manual', 'routine', 'resume'] as const;
+export type AgentRunTrigger = (typeof AGENT_RUN_TRIGGERS)[number];
 export const AGENT_RUN_REASONS = [
   'step_cap',
   'write_wanted',
@@ -37,12 +41,35 @@ export const AGENT_RUN_REASONS = [
   'unreadable',
   /** A routine's run that met a run already going (Run now), recorded skipped. */
   'busy',
+  // Contract 1.1.0 (decision 0136 C7.1), append-only:
+  /** A browsing run met a sign-in wall: the bot cannot sign in for the person (C3.5). */
+  'login_wanted',
+  /** A browsing run met an x402 payment that passed the policy: the person approves it on the phone (C6.1). */
+  'payment_wanted',
+  /** A page was blocked by the privacy checks or the strict gateway's DLP (C4.2). */
+  'browse_blocked',
+  /** The person stopped the run (C2.4). */
+  'cancelled',
 ] as const;
 export type AgentRunReason = (typeof AGENT_RUN_REASONS)[number];
 
 export interface AgentRunAsk {
   tool: string;
   title: string;
+  /**
+   * The ask's opaque handle (contract 1.1.0, decision 0136 C6.2): set when the executor recorded the ask itself (a
+   * payment, a submit), bound on the plane to this bot and run, single use, expiring. The host passes it back to open
+   * the ask; it is never a model's and never names an address, a nonce or a signature.
+   */
+  ref?: string;
+}
+
+/** An ask's `ref`: 8 to 64 of `[A-Za-z0-9_-]`, never an identifier. */
+export const RUN_ASK_REF = /^[A-Za-z0-9_-]{8,64}$/;
+
+/** The ref when it has the shape, else null. */
+export function readRunRef(v: unknown): string | null {
+  return typeof v === 'string' && RUN_ASK_REF.test(v) && !findIdentifier(v) ? v : null;
 }
 
 export interface AgentRunCardDoc {
@@ -75,16 +102,23 @@ export function readAgentRunCard(value: unknown): AgentRunCardDoc | null {
   const at = typeof value.at === 'string' && ISO_INSTANT.test(value.at) && !Number.isNaN(Date.parse(value.at)) ? value.at : null;
   if (!agentId || !title || !at) return null;
   if (typeof value.status !== 'string' || !(AGENT_RUN_STATUSES as readonly string[]).includes(value.status)) return null;
-  if (value.trigger !== 'manual' && value.trigger !== 'routine') return null;
+  if (typeof value.trigger !== 'string' || !(AGENT_RUN_TRIGGERS as readonly string[]).includes(value.trigger)) return null;
+  const trigger = value.trigger as AgentRunTrigger;
   if (!Array.isArray(value.lines) || !Array.isArray(value.asks) || !Array.isArray(value.cards)) return null;
   const status = value.status as AgentRunStatus;
   const lines = value.lines
     .map((l) => readLine(l, AGENT_RUN_LIMITS.lineChars))
     .filter((l): l is string => l !== null)
     .slice(0, AGENT_RUN_LIMITS.lines);
+  // An ask whose ref is present but off-shape is dropped whole: opening it could name the wrong payment.
   const asks = value.asks
     .filter(isRecord)
-    .map((a) => ({ tool: readLine(a.tool, AGENT_RUN_LIMITS.idChars), title: readLine(a.title, AGENT_RUN_LIMITS.titleChars) }))
+    .map((a) => {
+      const ask = { tool: readLine(a.tool, AGENT_RUN_LIMITS.idChars), title: readLine(a.title, AGENT_RUN_LIMITS.titleChars) };
+      if (a.ref === undefined) return ask;
+      const ref = readRunRef(a.ref);
+      return ref ? { ...ask, ref } : { tool: null, title: null };
+    })
     .filter((a): a is AgentRunAsk => a.tool !== null && a.title !== null)
     .slice(0, AGENT_RUN_LIMITS.asks);
   const cards = value.cards
@@ -111,7 +145,7 @@ export function readAgentRunCard(value: unknown): AgentRunCardDoc | null {
     reason,
     asks,
     cards,
-    trigger: value.trigger,
+    trigger,
     at,
   };
   return findIdentifier(doc) ? null : doc;
@@ -150,7 +184,12 @@ export interface AgentRunWhenOptions {
  * "Mon, Dec 14 · 20:11" on a 24-hour phone, the year only when it is not this year ("Fri, Dec 12, 2025 · 8:11 PM").
  */
 export function agentRunWhen(doc: AgentRunCardDoc, locale: CardLocale, timeZone?: string, options: AgentRunWhenOptions = {}): string {
-  const at = new Date(doc.at);
+  return instantWhen(doc.at, locale, timeZone, options);
+}
+
+/** `agentRunWhen` for any ISO 8601 instant a card carries (a receipt's `at`, contract 1.1.0). */
+export function instantWhen(iso: string, locale: CardLocale, timeZone?: string, options: AgentRunWhenOptions = {}): string {
+  const at = new Date(iso);
   const zone = timeZone ? { timeZone } : {};
   const yearOf = (d: Date) => new Intl.DateTimeFormat('en-US', { year: 'numeric', ...zone }).format(d);
   const thisYear = yearOf(at) === yearOf(options.now ?? new Date());
