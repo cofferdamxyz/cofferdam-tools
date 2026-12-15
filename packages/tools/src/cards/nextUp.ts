@@ -42,15 +42,15 @@ export function readNextUpCard(value: unknown): NextUpCardDoc | null {
   return findIdentifier(doc) ? null : doc;
 }
 
-/** The card's one line: "On shift now · until 19:00", "Starts in 6 days · Mar 3". */
-export function nextUpLine(doc: NextUpCardDoc, locale: CardLocale): string {
+/** The card's one line: "On shift now · until 19:00", "Starts in 6 days · Mar 3"; `clock24` is the host's hour cycle. */
+export function nextUpLine(doc: NextUpCardDoc, locale: CardLocale, clock24?: boolean): string {
   if (doc.state === 'none' || !doc.at) return cardText(locale, 'nextUp.none');
   const day = doc.at.slice(0, 10);
-  if (doc.state === 'on_now') return cardText(locale, 'nextUp.onNow', { time: clockLabel(doc.at, locale) });
+  if (doc.state === 'on_now') return cardText(locale, 'nextUp.onNow', { time: clockLabel(doc.at, locale, clock24) });
   if (doc.state === 'on_leave') return cardText(locale, 'nextUp.onLeave', { date: shortDateLabel(day, locale) });
   const days = daysBetween(doc.today, day);
-  if (days <= 0) return cardText(locale, 'nextUp.startsToday', { time: clockLabel(doc.at, locale) });
-  if (days === 1) return cardText(locale, 'nextUp.startsTomorrow', { time: clockLabel(doc.at, locale) });
+  if (days <= 0) return cardText(locale, 'nextUp.startsToday', { time: clockLabel(doc.at, locale, clock24) });
+  if (days === 1) return cardText(locale, 'nextUp.startsTomorrow', { time: clockLabel(doc.at, locale, clock24) });
   return cardText(locale, 'nextUp.startsIn', { days, date: shortDateLabel(day, locale) });
 }
 

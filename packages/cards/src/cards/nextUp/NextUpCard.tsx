@@ -14,7 +14,7 @@ import { useCardHost, useCardStyles, type CardTheme } from '../../host';
 export function NextUpCard({ doc }: { doc: NextUpCardDoc }) {
   const host = useCardHost();
   const styles = useCardStyles(nextUpStyles);
-  const line = nextUpLine(doc, host.locale);
+  const line = nextUpLine(doc, host.locale, host.clock24);
   const body = (
     <View style={styles.body}>
       {doc.title ? (

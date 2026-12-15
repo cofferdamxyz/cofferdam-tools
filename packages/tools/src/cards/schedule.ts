@@ -19,7 +19,7 @@ import {
   type CardLocale,
 } from './contract.ts';
 import { cardText } from './strings.ts';
-import { clockLabel, dayLabel, monthLabel, shortDateLabel } from './time.ts';
+import { clockLabel, dayLabel, localInZone, monthLabel, shortDateLabel } from './time.ts';
 
 export type ScheduleView = 'day' | 'week' | 'month';
 export type ScheduleItemState = 'now' | 'next' | 'past' | 'offered';
@@ -142,11 +142,12 @@ export function scheduleHeading(doc: ScheduleCardDoc, locale: CardLocale): strin
   return `${name} · ${shortDateLabel(doc.from, locale)} – ${shortDateLabel(last, locale)}`;
 }
 
-/** "07:00 – 19:00", an end on a later day with its date. */
-export function itemTimes(item: ScheduleItem, locale: CardLocale): string {
+/** "07:00 – 19:00", an end on a later day with its date; `clock24` is the host's hour cycle (`clockLabel`). */
+export function itemTimes(item: ScheduleItem, locale: CardLocale, clock24?: boolean): string {
   const endDay = item.end.slice(0, 10);
-  const end = endDay === item.day ? clockLabel(item.end, locale) : `${shortDateLabel(endDay, locale)} ${clockLabel(item.end, locale)}`;
-  return `${clockLabel(item.start, locale)} – ${end}`;
+  const endClock = clockLabel(item.end, locale, clock24);
+  const end = endDay === item.day ? endClock : `${shortDateLabel(endDay, locale)} ${endClock}`;
+  return `${clockLabel(item.start, locale, clock24)} – ${end}`;
 }
 
 /** The item's tags in words: Now, Offer, Leave, Absence, Remote. */
@@ -212,6 +213,26 @@ export interface ScheduleCardRange {
   today: string;
   /** UTC milliseconds: what is now, next or past. */
   now: number;
+}
+
+/**
+ * The blocks re-read in `timeZone` (the phone's): each block's `localStart`, `localEnd` and `day` written again from
+ * its UTC instants, so a block the plane or a job's terms wrote in another zone (or at UTC) shows at the phone's wall
+ * clock. Marks keep their instants. An unknown zone leaves the blocks as they came.
+ */
+export function blocksInZone(assignments: readonly AssignmentBlocks[], timeZone: string): AssignmentBlocks[] {
+  try {
+    localInZone(0, timeZone);
+  } catch {
+    return [...assignments];
+  }
+  return assignments.map((a) => ({
+    ...a,
+    blocks: a.blocks.map((b) => {
+      const localStart = localInZone(b.start, timeZone);
+      return { ...b, localStart, localEnd: localInZone(b.end, timeZone), day: localStart.slice(0, 10) };
+    }),
+  }));
 }
 
 /** The `schedule` document for a range: every block whose day falls in it, at most SCHEDULE_MAX_ITEMS. */

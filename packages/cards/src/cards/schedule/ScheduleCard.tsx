@@ -39,12 +39,14 @@ export function ScheduleCard({ doc }: { doc: ScheduleCardDoc }) {
 }
 
 function Row({ item }: { item: ScheduleItem }) {
-  const { locale } = useCardHost();
+  const { locale, clock24 } = useCardHost();
   const styles = useCardStyles(scheduleStyles);
   const tags = itemTags(item, locale);
+  // The phone's hour cycle, as the run card's time follows it.
+  const times = itemTimes(item, locale, clock24);
   return (
-    <View style={[styles.row, item.state === 'past' && styles.past]} accessible accessibilityLabel={[item.title, item.issuer, itemTimes(item, locale), ...tags].filter(Boolean).join(', ')}>
-      <Text style={styles.times}>{itemTimes(item, locale)}</Text>
+    <View style={[styles.row, item.state === 'past' && styles.past]} accessible accessibilityLabel={[item.title, item.issuer, times, ...tags].filter(Boolean).join(', ')}>
+      <Text style={styles.times}>{times}</Text>
       <View style={styles.what}>
         <Text style={styles.title} numberOfLines={1}>
           {item.issuer ? `${item.title} · ${item.issuer}` : item.title}

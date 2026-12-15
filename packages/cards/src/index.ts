@@ -13,7 +13,7 @@ export {
   type CardLocale, type CardDoc, type CardDefinition,
   CARD_STRINGS, cardText, type CardStringKey,
   SCHEDULE_MAX_ITEMS, readScheduleCard, scheduleDays, monthRows, scheduleHeading, itemTimes, itemTags, scheduleText, scheduleCard,
-  buildScheduleCard, type ScheduleView, type ScheduleItemState, type ScheduleMark, type ScheduleItem, type ScheduleCardDoc,
+  buildScheduleCard, blocksInZone, localInZone, type ScheduleView, type ScheduleItemState, type ScheduleMark, type ScheduleItem, type ScheduleCardDoc,
   type BlockLike, type AssignmentBlocks, type ScheduleCardRange,
   readNextUpCard, nextUpLine, nextUpText, nextUpCard, buildNextUpCard, type NextUpState, type NextUpCardDoc,
   AGENT_RUN_STATUSES, AGENT_RUN_REASONS, AGENT_RUN_LIMITS, readAgentRunCard, agentRunStatusLine, agentRunIsShort, agentRunTriggerLabel,
