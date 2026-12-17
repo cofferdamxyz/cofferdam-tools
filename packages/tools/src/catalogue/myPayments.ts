@@ -20,6 +20,14 @@ export interface TokenTotal {
   total: string;
 }
 
+export interface PaymentItem {
+  direction: 'in' | 'out';
+  amount: string;
+  token: string;
+  /** Local day and 24-hour time in the person's zone (e.g. `2026-12-17 02:01`); never an address or hash. */
+  at: string;
+}
+
 export interface MyPayments {
   period: PaymentPeriod;
   /** The first local day of the period. */
@@ -33,6 +41,8 @@ export interface MyPayments {
   countIn: number | null;
   /** Payments out; null when not asked for or not known. */
   countOut: number | null;
+  /** Individual payments (newest first, capped), with direction, amount, token, and local time — never addresses or hashes. */
+  items?: PaymentItem[];
   note?: string;
 }
 
@@ -53,6 +63,12 @@ export function paymentsText(v: MyPayments, direction: PaymentDirection): string
   const lines = [head];
   if (direction !== 'out') lines.push(`- Received: ${list(v.received)} (${v.countIn ?? 0} payment${v.countIn === 1 ? '' : 's'})`);
   if (direction !== 'in') lines.push(`- Sent: ${list(v.sent)} (${v.countOut ?? 0} payment${v.countOut === 1 ? '' : 's'})`);
+  if (v.items?.length) {
+    lines.push('Payments:');
+    for (const item of v.items) {
+      lines.push(`- ${item.direction === 'in' ? 'Received' : 'Sent'} ${item.amount} ${item.token} (${item.at})`);
+    }
+  }
   if (v.note) lines.push(v.note);
   return lines.join('\n');
 }
@@ -86,6 +102,18 @@ const TOTAL: JsonSchema = {
   properties: { token: { type: 'string' }, total: { type: 'string' } },
 };
 
+const ITEM: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['direction', 'amount', 'token', 'at'],
+  properties: {
+    direction: { type: 'string', enum: ['in', 'out'] },
+    amount: { type: 'string' },
+    token: { type: 'string' },
+    at: { type: 'string' },
+  },
+};
+
 export const MY_PAYMENTS_SCHEMA: JsonSchema = {
   type: 'object',
   additionalProperties: false,
@@ -99,6 +127,7 @@ export const MY_PAYMENTS_SCHEMA: JsonSchema = {
     sent: { type: 'array', items: TOTAL },
     countIn: { type: ['integer', 'null'] },
     countOut: { type: ['integer', 'null'] },
+    items: { type: 'array', items: ITEM },
     note: { type: 'string' },
   },
 };
@@ -111,7 +140,7 @@ export const myPayments: ToolSpec<{ period: PaymentPeriod; direction?: PaymentDi
   name: 'my_payments',
   title: 'My payments',
   description:
-    'Reads how much money the person received and sent over a period (today, this week, this month, last week, last month) in their time zone: a total per token and how many payments, computed by Cofferdam from its own records. Use it for questions such as "how much money did we make this week" (period week, direction in). It never shows an address, a transaction, who paid or was paid, or a list of payments, never invents a total it does not have, and never moves any money.',
+    'Reads how much money the person received and sent over a period (today, this week, this month, last week, last month) in their time zone: totals per token, counts, and each payment’s direction, amount, token and local time, computed by Cofferdam from its own records. Use it for questions such as "how much money did we make this week" (period week, direction in) or "did I receive 75 dollars today". It never shows an address, a transaction hash or who paid or was paid, never invents a total it does not have, and never moves any money.',
   mark: 'read',
   budget: 'none',
   card: null,

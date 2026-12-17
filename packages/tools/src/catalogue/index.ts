@@ -47,7 +47,7 @@ export const GATED_CATALOGUE: readonly AnyToolSpec[] = [browse];
 export const CONTRACT_SPECS: readonly AnyToolSpec[] = [...CATALOGUE, ...GATED_CATALOGUE];
 
 /** The surface's contract version (semver), carried by every `list` and `describeSurface` reply and the sandbox's id. */
-export const CONTRACT_VERSION = '1.1.0';
+export const CONTRACT_VERSION = '1.2.0';
 
 /**
  * Each contract version's catalogue hash, append-only: a change to any spec changes the hash, so it needs a new
@@ -58,6 +58,8 @@ export const CONTRACT_HISTORY: Readonly<Record<string, string>> = {
   // 1.1.0 (decision 0136 C7): `browse` (gated), budget `compute`, scope `browse`, the optional `openWorldHint`,
   // `scope` and `background` fields; `CATALOGUE`'s own specs hash as in 1.0.0.
   '1.1.0': '74e4dfe3012b83b0bc980f3bb3601cf1c5b9838c975b13f0414c1be53a7910e5',
+  // 1.2.0: optional per-payment `items` (direction, amount, token, local time; never addresses or hashes) on `my_payments`.
+  '1.2.0': '34825de028aa9e2124e554dad9c007e8a5a10af61bafb29e3bb944373300b754',
 };
 
 /** What of a spec the hash covers: everything a model or a client is told, never the text function's code. */
