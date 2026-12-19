@@ -14,6 +14,7 @@
  */
 
 import { ISO_DAY, MIN_BUDGET_USD, REGION } from '../constants.ts';
+import { sha256Hex, stableJson } from '../hash.ts';
 import type { JsonSchema } from '../schema.ts';
 import type { ToolSpec } from '../spec.ts';
 
@@ -257,6 +258,53 @@ export function gapsOf(s: Pick<JobDraftCard['settings'], 'amount' | 'mode' | 'in
   return gaps;
 }
 
+/** One question at a time. A host supplies evidence for this draft, never model guesses. */
+export interface HiringEvidence {
+  matches?: 'none' | 'some' | 'unavailable';
+  estimate?: 'grounded' | 'unavailable';
+}
+
+/** A host-only evidence snapshot; never accept this structure from a model tool argument. */
+export interface HiringEvidenceForDraft {
+  fingerprint: string;
+  value: HiringEvidence;
+}
+
+/** Binds research to the draft's work, area, timing, pay and sign-in state, not its display or next-action fields. */
+export function hiringDraftFingerprint(card: JobDraftCard): string {
+  return sha256Hex(stableJson({
+    v: card.v,
+    job: card.job,
+    read: card.read,
+    place: card.place,
+    count: card.count,
+    settings: card.settings,
+    gaps: card.gaps,
+  }));
+}
+
+/** Both chat hosts discard stale evidence rather than using a count or estimate from an earlier draft. */
+export function nextHiringStepForDraft(card: JobDraftCard, evidence?: HiringEvidenceForDraft) {
+  return nextHiringStep(card, evidence?.fingerprint === hiringDraftFingerprint(card) ? evidence.value : {});
+}
+
+export function nextHiringStep(card: JobDraftCard, evidence: HiringEvidence = {}) {
+  if (!card.read.task?.trim()) return 'ask_scope';
+  if (card.gaps.includes('start_passed') || card.gaps.includes('start_soon')) return 'change_start';
+  if (card.gaps.includes('start') || !card.settings.start?.time) return 'ask_start';
+  if (card.gaps.includes('instant_unavailable')) return 'change_mode';
+  if (card.gaps.includes('below_minimum') || card.gaps.includes('above_maximum')) return 'change_amount';
+  if (card.count.state === 'after_sign_in') return 'sign_in';
+  if (evidence.matches === 'none') return 'ask_continue';
+  if (evidence.matches === 'unavailable') return 'retry_search';
+  if (!evidence.matches) return 'research';
+  if (card.settings.amount == null) {
+    if (!evidence.estimate) return 'research';
+    return evidence.estimate === 'grounded' ? 'review_estimate' : 'ask_budget';
+  }
+  return 'review_draft';
+}
+
 /** The card's text form, one line per section, for hosts that draw no cards. */
 export function jobDraftText(card: JobDraftCard): string {
   const r = card.read;
@@ -272,6 +320,13 @@ export function jobDraftText(card: JobDraftCard): string {
   if (card.gaps.includes('instant_later_day')) lines.push('Instant is for jobs that start today, so this one reads Curated.');
   lines.push(`How the worker is chosen: ${s.mode === 'instant' ? 'Instant, the first good match' : `Curated, from a shortlist of ${s.shortlist}`}${s.instantAllowed ? '' : ' (Instant is not open for this job)'}`);
   lines.push(card.count.state === 'after_sign_in' ? 'Sign in at id.cofferdam.xyz to see how many workers could take it.' : 'Workers are not counted yet.');
+  switch (nextHiringStep(card)) {
+    case 'ask_scope': lines.push('What work needs doing?'); break;
+    case 'ask_start': lines.push('What time should the work start?'); break;
+    case 'change_start': lines.push('What later start works, at least 15 minutes from now?'); break;
+    case 'change_mode': lines.push('Would you like to use Curated instead?'); break;
+    case 'change_amount': lines.push(`What pay works between ${s.minimum} and ${s.maximum} USDC?`); break;
+  }
   lines.push('The hirer funds the job in the Cofferdam app; nothing is posted or paid from here.');
   return lines.join('\n');
 }
