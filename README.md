@@ -18,6 +18,15 @@ policy, schema, limits, identifier scan in and out). No tool has a `write` mark:
 proposal the person confirms in the app. The sandbox has no network, no environment and no identity: generated code
 sees one object, `cofferdam`, whose functions forward the tool name and JSON arguments to the host.
 
+`nextHiringStepForDraft` is a pure function that names the next hiring step for a `job_draft` card and performs no
+action. For a signed-in draft whose scope, start, mode and pay limits are settled, a host that found zero matches gets
+`ask_continue`, a host whose search was unavailable gets `retry_search` and a host with no search evidence gets
+`research`. The host supplies its evidence with a fingerprint, never through a model tool argument, and it counts only
+when that fingerprint equals `hiringDraftFingerprint` of the current card, so a changed fingerprint discards the
+previous evidence and the step returns to `research`. When matches are present and the draft has no amount, a grounded
+estimate leads to `review_estimate`, a step where the person reviews a suggestion that is never a binding quote. No step
+posts a job, funds one or contacts a worker.
+
 ## Install
 
 The repository root is the `@cofferdam/tools` package, so a consumer pins it by commit as a git dependency (yarn 1
