@@ -44,10 +44,10 @@ const person = (scopes: readonly GrantScope[]): Grant => ({
 
 const PAGE: BrowseOutput = { host: 'example.com', title: 'Welding jobs', tree: '[1] link "Next page"\n[2] searchbox "Search"', truncated: true, stepsLeft: 12, secondsLeft: 240 };
 
-describe('contract 1.2.0', () => {
-  it('is add-only: browse is gated and in the 1.2.0 hash alongside optional my_payments items', () => {
-    expect(CONTRACT_VERSION).toBe('1.2.0');
-    expect(catalogueHash()).toBe(CONTRACT_HISTORY['1.2.0']);
+describe('contract 1.3.0', () => {
+  it('is add-only: browse is gated and in the hash, alongside optional my_payments items and draft_job’s coin', () => {
+    expect(CONTRACT_VERSION).toBe('1.3.0');
+    expect(catalogueHash()).toBe(CONTRACT_HISTORY['1.3.0']);
     expect(CATALOGUE.map((s) => s.name)).not.toContain(BROWSE_TOOL);
     expect(GATED_CATALOGUE.map((s) => s.name)).toEqual([BROWSE_TOOL]);
     expect(CONTRACT_SPECS.map((s) => s.name)).toEqual([...CATALOGUE.map((s) => s.name), BROWSE_TOOL]);

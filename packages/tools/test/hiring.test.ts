@@ -4,7 +4,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  coinOfRegion,
   draftJob,
+  draftVersionOf,
+  gapsOf,
   hiringDraftFingerprint,
   nextHiringStep,
   nextHiringStepForDraft,
@@ -73,6 +76,25 @@ describe('the hiring planner', () => {
     draft.gaps = [gap];
     expect(nextHiringStep(draft)).toBe('change_amount');
     expect(draftJob.text(draft)).toContain('\nWhat pay works between 50 and 1000000 USDC?\n');
+  });
+
+  it('reads a pay in BRS in its own coin, minimum and version, and leaves a draft in USDC at version 1', () => {
+    const reais = structuredClone(OUTPUTS.draft_job![2]) as unknown as JobDraftCard;
+    expect(violation(draftJob.outputSchema, reais)).toBeNull();
+    expect(draftJob.text(reais)).toContain('\nPay: 400 BRS\n');
+    expect(draftVersionOf('USDC')).toBe(1);
+    expect(draftVersionOf('BRS')).toBe(2);
+    expect(gapsOf({ ...reais.settings, amount: 99 })).toEqual(['below_minimum']);
+    expect(gapsOf({ ...reais.settings, amount: 99, currency: 'USDC' })).toEqual([]);
+    reais.settings.amount = 60;
+    reais.gaps = ['below_minimum'];
+    expect(draftJob.text(reais)).toContain('\nPay: 60 BRS (under the 100 BRS minimum)\n');
+    expect(draftJob.text(reais)).toContain('\nWhat pay works between 100 and 1000000 BRS?\n');
+    expect(violation(draftJob.outputSchema, { ...reais, settings: { ...reais.settings, currency: 'MXN' } })).not.toBeNull();
+  });
+
+  it('gives a pay with no coin its area’s', () => {
+    expect(['br', 'br-sp', 'us', 'us-tx', 'mx', 'bra'].map(coinOfRegion)).toEqual(['BRS', 'BRS', 'USDC', 'USDC', 'USDC', 'USDC']);
   });
 
   it('holds the sign-in gate even when supplied match evidence', () => {

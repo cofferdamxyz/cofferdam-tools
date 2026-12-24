@@ -47,7 +47,7 @@ export const GATED_CATALOGUE: readonly AnyToolSpec[] = [browse];
 export const CONTRACT_SPECS: readonly AnyToolSpec[] = [...CATALOGUE, ...GATED_CATALOGUE];
 
 /** The surface's contract version (semver), carried by every `list` and `describeSurface` reply and the sandbox's id. */
-export const CONTRACT_VERSION = '1.2.0';
+export const CONTRACT_VERSION = '1.3.0';
 
 /**
  * Each contract version's catalogue hash, append-only: a change to any spec changes the hash, so it needs a new
@@ -60,6 +60,9 @@ export const CONTRACT_HISTORY: Readonly<Record<string, string>> = {
   '1.1.0': '74e4dfe3012b83b0bc980f3bb3601cf1c5b9838c975b13f0414c1be53a7910e5',
   // 1.2.0: optional per-payment `items` (direction, amount, token, local time; never addresses or hashes) on `my_payments`.
   '1.2.0': '34825de028aa9e2124e554dad9c007e8a5a10af61bafb29e3bb944373300b754',
+  // 1.3.0: `draft_job` drafts a pay in BRS as well as USDC: the optional input `settings.currency`, and `job_draft@2` for
+  // a draft in BRS. A draft in USDC is `job_draft@1` as it was.
+  '1.3.0': '528e44f04eb386ec35a5367bef22b0c9fb3649a7ac2a850996f7612eea28a627',
 };
 
 /** What of a spec the hash covers: everything a model or a client is told, never the text function's code. */

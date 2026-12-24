@@ -60,7 +60,7 @@ describe('the catalogue', () => {
     for (const s of CATALOGUE) {
       if (!s.card) continue;
       expect(CARD_TYPES).toContain(cardTypeOf(s.card));
-      expect(cardVersionOf(s.card)).toBe(1);
+      expect(cardVersionOf(s.card)).toBe(s.name === 'draft_job' ? 2 : 1);
       expect(describeSpec(s).card).toBe(cardTypeOf(s.card));
     }
     expect(describeSpec(specOf('draft_job')!).annotations).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false });

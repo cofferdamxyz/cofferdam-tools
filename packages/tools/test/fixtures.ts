@@ -28,6 +28,18 @@ export const OUTPUTS: Record<string, Record<string, unknown>[]> = {
       next: { kind: 'not_open', link: null, expiresAt: null },
       privacy: { gated: 0 },
     },
+    {
+      card: 'job_draft',
+      v: 2,
+      job: { text: 'Pintar uma parede amanhã às 9h, 400 reais.', shortened: false },
+      read: { task: 'Pintar uma parede', when: 'amanhã às 9h', budgetUsd: null, credential: null, language: null, needs: [{ token: 'painting', label: 'Painting', p: 0.9 }], scope: 'on_site', missing: [] },
+      place: { kind: 'coarse_area', region: 'br-sp', label: 'Pinheiros' },
+      count: { state: 'after_sign_in' },
+      settings: { amount: 400, currency: 'BRS', minimum: 100, maximum: 1_000_000, mode: 'curated', instantAllowed: true, shortlist: 5, start: { date: '2026-11-29', time: '09:00', said: 'amanhã às 9h' }, fee: null },
+      gaps: [],
+      next: { kind: 'not_open', link: null, expiresAt: null },
+      privacy: { gated: 0 },
+    },
   ],
   explain: [
     { topic: 'escrow', matched: true, facts: ['A job is paid through an escrow.'], docs: 'https://cofferdam.xyz/docs' },

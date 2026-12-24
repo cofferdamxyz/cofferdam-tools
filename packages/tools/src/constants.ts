@@ -10,6 +10,16 @@
 /** The least a job may pay, in whole US dollars (USDC). */
 export const MIN_BUDGET_USD = 50;
 
+/** The coins a job may be paid in, by the symbol a person sees. */
+export const JOB_COINS = ['USDC', 'BRS'] as const;
+export type JobCoin = (typeof JOB_COINS)[number];
+
+/** The least a job may pay in each coin, in whole units. */
+export const MIN_PAY: Readonly<Record<JobCoin, number>> = { USDC: MIN_BUDGET_USD, BRS: 100 };
+
+/** The coin of a pay that names none, by where the job is: BRS in Brazil (`br`, `br-sp`), USDC anywhere else. */
+export const coinOfRegion = (region: string): JobCoin => (/^br(-|$)/i.test(region) ? 'BRS' : 'USDC');
+
 /** A coarse area: a country code, or a country and its state or province, in lower case (`us`, `us-tx`, `br-sp`). */
 export const REGION = /^[a-z]{2}(-[a-z0-9]{1,3})?$/;
 

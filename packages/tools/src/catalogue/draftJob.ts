@@ -3,7 +3,7 @@
 
 /**
  * `draft_job`'s spec: the plane's reading of a job from the hirer's words and a coarse area (build plan B3; decision
- * 0085 phase 1; the job card's contract, `job_draft@1`). Its executor (the plan, the safety checks, the registry's
+ * 0085 phase 1; the job card's contract, `job_draft`). Its executor (the plan, the safety checks, the registry's
  * tokens) stays on the plane; here are the document it answers, its schemas, the funding and time gaps, which are
  * pure, and its text form.
  *
@@ -11,14 +11,18 @@
  * refuses words that look like one (`identifiers.ts` `streetAddress`). Instant is today only: an Instant start on
  * another day reads Curated with the gap `instant_later_day`; with `now` (the area's wall clock) a start under 15
  * minutes ahead is `start_soon` and one already past `start_passed`.
+ *
+ * The pay is in USDC or BRS (contract 1.3.0): the coin the words name, else the area's (`coinOfRegion`). A draft in USDC
+ * is `job_draft@1`, unchanged. One in BRS is `job_draft@2`, the same document, so a host that knows version 1 alone never
+ * reads reais as dollars (`draftVersionOf`).
  */
 
-import { ISO_DAY, MIN_BUDGET_USD, REGION } from '../constants.ts';
+import { ISO_DAY, JOB_COINS, MIN_PAY, REGION, type JobCoin } from '../constants.ts';
 import { sha256Hex, stableJson } from '../hash.ts';
 import type { JsonSchema } from '../schema.ts';
 import type { ToolSpec } from '../spec.ts';
 
-/** The app's ceiling on a job's pay (the job card's `settings.maximum`). */
+/** The app's ceiling on a job's pay, in whole units of either coin (the job card's `settings.maximum`). */
 export const MAX_AMOUNT_USD = 1_000_000;
 /** Curated's default shortlist (decision 0064). */
 export const CURATED_SHORTLIST = 5;
@@ -57,17 +61,20 @@ export interface DraftJobInput {
   today?: string;
   /** The time it is now where the job is, `HH:mm`, read with `today` for the start's lead. */
   now?: string;
-  settings?: { amount?: number; mode?: JobMode };
+  /** `amount` is in `currency`; with no `currency` it is in the coin the words name, else USDC. */
+  settings?: { amount?: number; currency?: JobCoin; mode?: JobMode };
 }
 
 /** The job card's document (`docs/architecture/job-card.md`, The document) as the tool answers it. */
 export interface JobDraftCard {
   card: 'job_draft';
-  v: 1;
+  /** 1 for a pay in USDC, 2 for one in BRS (`draftVersionOf`). */
+  v: 1 | 2;
   job: { text: string; shortened: false };
   read: {
     task: string | null;
     when: string | null;
+    /** The pay the words state in dollars; null for reais, which are in `settings` alone. */
     budgetUsd: number | null;
     credential: string | null;
     language: string | null;
@@ -80,7 +87,7 @@ export interface JobDraftCard {
   count: { state: 'after_sign_in' | 'not_counted' };
   settings: {
     amount: number | null;
-    currency: 'USDC';
+    currency: JobCoin;
     minimum: number;
     maximum: number;
     mode: JobMode;
@@ -105,7 +112,7 @@ const INPUT: JsonSchema = {
       minLength: 1,
       maxLength: DESCRIPTION_MAX,
       description:
-        'The job in the hirer’s own words: the work, when, the pay in US dollars, any licence or language the worker needs. Leave out the street address, names, phone numbers, emails, links and ID numbers.',
+        'The job in the hirer’s own words: the work, when, the pay with its currency (US dollars or USDC, reais or BRS; a number alone is reais in Brazil and US dollars elsewhere), any licence or language the worker needs. Leave out the street address, names, phone numbers, emails, links and ID numbers.',
     },
     area: {
       type: 'object',
@@ -137,7 +144,8 @@ const INPUT: JsonSchema = {
       additionalProperties: false,
       description: 'What the hirer already set on an earlier draft of the same job, kept on a refinement.',
       properties: {
-        amount: { type: 'integer', minimum: 1, maximum: MAX_AMOUNT_USD, description: 'The pay in whole US dollars (USDC).' },
+        amount: { type: 'integer', minimum: 1, maximum: MAX_AMOUNT_USD, description: 'The pay in whole units of currency.' },
+        currency: { enum: JOB_COINS, description: 'The coin of the pay: USDC (US dollars) or BRS (reais). For an amount given without it, the coin the description names, else USDC.' },
         mode: { enum: ['instant', 'curated'], description: 'Instant (the first good match) or Curated (the hirer picks from a shortlist).' },
       },
     },
@@ -152,7 +160,7 @@ export const JOB_DRAFT_SCHEMA: JsonSchema = {
   required: ['card', 'v', 'job', 'read', 'place', 'count', 'settings', 'gaps', 'next', 'privacy'],
   properties: {
     card: { const: 'job_draft' },
-    v: { const: 1 },
+    v: { enum: [1, 2] },
     job: { type: 'object', additionalProperties: false, required: ['text', 'shortened'], properties: { text: { type: 'string' }, shortened: { const: false } } },
     read: {
       type: 'object',
@@ -190,7 +198,7 @@ export const JOB_DRAFT_SCHEMA: JsonSchema = {
       required: ['amount', 'currency', 'minimum', 'maximum', 'mode', 'instantAllowed', 'shortlist', 'start', 'fee'],
       properties: {
         amount: nullable('integer'),
-        currency: { const: 'USDC' },
+        currency: { enum: JOB_COINS },
         minimum: { type: 'integer' },
         maximum: { type: 'integer' },
         mode: { enum: ['instant', 'curated'] },
@@ -215,6 +223,9 @@ export const JOB_DRAFT_SCHEMA: JsonSchema = {
     privacy: { type: 'object', additionalProperties: false, required: ['gated'], properties: { gated: { const: 0 } } },
   },
 };
+
+/** The document's version for a coin: a host of version 1 knows USDC alone. */
+export const draftVersionOf = (currency: JobCoin): JobDraftCard['v'] => (currency === 'USDC' ? 1 : 2);
 
 /** Where the job is, the day and the time it is there, as the agent gave them (the plane knows no zone). */
 export interface LocalNow {
@@ -246,10 +257,10 @@ export function timeGapsOf(s: Pick<JobDraftCard['settings'], 'mode' | 'start'>, 
 }
 
 /** The funding gaps in the card's order (the job card's `gaps`), the time's last. */
-export function gapsOf(s: Pick<JobDraftCard['settings'], 'amount' | 'mode' | 'instantAllowed' | 'start'>, local: LocalNow = {}, laterDay = false): Gap[] {
+export function gapsOf(s: Pick<JobDraftCard['settings'], 'amount' | 'mode' | 'instantAllowed' | 'start'> & { currency?: JobCoin }, local: LocalNow = {}, laterDay = false): Gap[] {
   const gaps: Gap[] = [];
   if (s.amount == null) gaps.push('amount');
-  else if (s.amount < MIN_BUDGET_USD) gaps.push('below_minimum');
+  else if (s.amount < MIN_PAY[s.currency ?? 'USDC']) gaps.push('below_minimum');
   else if (s.amount > MAX_AMOUNT_USD) gaps.push('above_maximum');
   if (s.mode === 'instant' && !s.instantAllowed) gaps.push('instant_unavailable');
   if (!s.start || (s.start.date == null && s.start.time == null)) gaps.push('start');
@@ -314,7 +325,7 @@ export function jobDraftText(card: JobDraftCard): string {
   if (r.needs.length) lines.push(`Looks for: ${r.needs.map((n) => n.label).join(', ')}`);
   if (r.credential) lines.push(`Must hold: ${r.credential}`);
   if (r.language) lines.push(`Must speak: ${r.language}`);
-  lines.push(s.amount != null ? `Pay: ${s.amount} USDC${s.amount < s.minimum ? ` (under the ${s.minimum} USDC minimum)` : ''}` : 'Pay: not set');
+  lines.push(s.amount != null ? `Pay: ${s.amount} ${s.currency}${s.amount < s.minimum ? ` (under the ${s.minimum} ${s.currency} minimum)` : ''}` : 'Pay: not set');
   const soon = card.gaps.includes('start_passed') ? ' (already past)' : card.gaps.includes('start_soon') ? ' (less than 15 minutes from now)' : '';
   lines.push(`Start: ${s.start?.said ?? 'not set'}${soon}`);
   if (card.gaps.includes('instant_later_day')) lines.push('Instant is for jobs that start today, so this one reads Curated.');
@@ -325,7 +336,7 @@ export function jobDraftText(card: JobDraftCard): string {
     case 'ask_start': lines.push('What time should the work start?'); break;
     case 'change_start': lines.push('What later start works, at least 15 minutes from now?'); break;
     case 'change_mode': lines.push('Would you like to use Curated instead?'); break;
-    case 'change_amount': lines.push(`What pay works between ${s.minimum} and ${s.maximum} USDC?`); break;
+    case 'change_amount': lines.push(`What pay works between ${s.minimum} and ${s.maximum} ${s.currency}?`); break;
   }
   lines.push('The hirer funds the job in the Cofferdam app; nothing is posted or paid from here.');
   return lines.join('\n');
@@ -338,7 +349,8 @@ export const draftJob: ToolSpec<DraftJobInput, JobDraftCard> = {
     'Reads a job from the hirer’s words and a coarse area into a job draft: the work, the skills and licence it needs, the pay, the start, and whether it can be Instant. Give the area as a region code and, if the hirer named one, a city or neighbourhood; leave the street address out, with names, contacts and ID numbers. It never posts the job, never contacts or counts workers, never keeps the words, and never funds anything: the hirer funds the job in the Cofferdam app.',
   mark: 'draft',
   budget: 'model',
-  card: 'job_draft@1',
+  // The newest version it answers: a draft in USDC is still version 1.
+  card: 'job_draft@2',
   audience: 'anonymous',
   needsOwner: false,
   inputSchema: INPUT,
